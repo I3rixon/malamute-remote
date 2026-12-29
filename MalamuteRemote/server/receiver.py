@@ -14,6 +14,9 @@ AVERAGE = 4           # frames averaged for the S-meter and snapping (~0.7 s of 
 SNAP_DB = 10          # a signal must stand this far above the local noise
 SNAP_NOISE_HZ = 1500  # noise is estimated this far around the tap
 ROW_FLOOR_DB = -140.0  # spectrum byte = (dBFS + 140) * 2
+WARMUP_S = 0.5        # a new filter first hears this much of the past
+WARMUP_BLOCK = 1024   # in short pieces, so the sound thread gets its turn
+FADE_S = 0.01         # change from the old filter to the new one
 
 
 class Receiver:
@@ -21,7 +24,9 @@ class Receiver:
         self.rate = rate
         self.swap = swap
         self.s_cal = s_cal
-        self.demod = iq.Demod(rate)
+        self.demod = iq.Demod(rate)  # latest settings
+        self.playing = self.demod    # what is heard; process() moves it on to self.demod
+        self.demod_from = 0          # first sample self.demod has not heard yet
         self.window = np.hanning(FFT)
         self.freqs = np.fft.fftshift(np.fft.fftfreq(FFT, 1 / rate))
         self.ring = iq.Ring(1 << 16)
@@ -30,8 +35,31 @@ class Receiver:
     def set(self, **kw):
         """offset (Hz), mode (CW/LSB/USB), bw (Hz)."""
         changed = {k: v for k, v in kw.items() if getattr(self.demod, k) != v}
-        if changed:  # setting mode or bw again would restart the filter and the AGC
+        if {"mode", "bw"} & changed.keys():
+            self._new_filter(changed)
+        elif changed:
             self.demod.set(**changed)
+
+    def _new_filter(self, changed):
+        """Demod restarts its filter and AGC on a new mode or bandwidth, which gives a loud click.
+
+        So a second one is warmed up on the recent signal and process() fades over to it.
+        """
+        old = self.demod
+        new = iq.Demod(self.rate)
+        new.set(**{"offset": old.offset, "mode": old.mode, "bw": old.bw, **changed})
+        data, total = self.ring.latest(int(WARMUP_S * self.rate))
+        data = data[max(0, len(data) - total):]
+        for k in range(0, len(data), WARMUP_BLOCK):
+            new.process(self._complex(data[k:k + WARMUP_BLOCK]))
+        self.demod_from = total
+        if total == 0:
+            self.playing = new
+        self.demod = new  # last: from here on the sound thread may take it
+
+    @staticmethod
+    def _complex(block):
+        return block[:, 0].astype(np.float64) + 1j * block[:, 1]
 
     def flush(self):
         """The centre moved: do not snap to signals received before this."""
@@ -40,9 +68,28 @@ class Receiver:
     def process(self, block):
         if self.swap:
             block = block[:, ::-1]
+        new = self.demod  # before the write: a filter that appears later has already heard this block
         self.ring.write(block)
-        z = block[:, 0].astype(np.float64) + 1j * block[:, 1]
-        return (self.demod.process(z) * 32767).astype(np.int16)
+        z = self._complex(block)
+        audio = self.playing.process(z) if new is self.playing else self._fade(new, z)
+        return (audio * 32767).astype(np.int16)
+
+    def _fade(self, new, z):
+        """Play z while going over from the old filter to the new one."""
+        n = len(z)
+        missed = self.ring.total - n - self.demod_from
+        if missed > 0:  # blocks that came during the warm-up
+            new.process(self._complex(self.ring.latest(missed + n)[0][:missed]))
+        # Same oscillator phase in both, or a steady tone would dip in the middle of the fade.
+        turn = self.playing.phase - new.phase
+        new.phase += turn
+        new.zi *= np.exp(1j * turn)
+        audio, fresh = self.playing.process(z), new.process(z)
+        self.playing = new
+        m = min(n, int(FADE_S * self.rate))
+        up = 0.5 - 0.5 * np.cos(np.pi * np.arange(m) / m)
+        fresh[:m] = audio[:m] * (1 - up) + fresh[:m] * up
+        return fresh
 
     def _power(self, frames):
         """Mean |FFT|^2, scaled so a full-scale complex tone is 1."""

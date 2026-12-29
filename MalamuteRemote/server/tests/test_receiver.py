@@ -143,3 +143,90 @@ def test_after_retuning_the_picture_stays_but_snapping_waits_for_new_data():
     assert rx.snap(4900, 200) == 4900              # old signals are elsewhere now
     run(rx, tone(5000, blocks=9))
     assert abs(rx.snap(4900, 200) - 5000) <= 6
+
+
+def band_noise(blocks=200, amp=1e-4):
+    rng = np.random.default_rng(3)
+    return (amp * rng.standard_normal((BLOCK * blocks, 2))).astype(np.float32)
+
+
+def splash(audio):
+    """Strongest 5 ms of sound above 6 kHz, where neither filter lets anything through: a click."""
+    f = audio[:len(audio) // 256 * 256].astype(float).reshape(-1, 256) * np.hanning(256)
+    return np.sqrt((np.abs(np.fft.rfft(f, axis=1))[:, 32:] ** 2).sum(axis=1)).max()
+
+
+CW = dict(offset=5000.0, mode="CW", bw=500.0)
+USB = dict(offset=4000.0, mode="USB", bw=2700.0)
+
+
+@pytest.mark.parametrize("before,after", [
+    (CW, dict(bw=250.0)), (CW, dict(bw=1000.0)), (USB, dict(bw=2100.0)), (CW, USB), (USB, CW)])
+def test_changing_the_filter_does_not_click(before, after):
+    iq = band_noise()
+    rx = Receiver(RATE)
+    rx.set(**before)
+    old = run(rx, iq[:150 * BLOCK])[-75 * BLOCK:]
+    rx.set(**after)
+    new = run(rx, iq[150 * BLOCK:])
+    assert len(new) == 50 * BLOCK
+    settled = new[-25 * BLOCK:]
+    usual = max(np.abs(old).max(), np.abs(settled).max())
+    assert np.abs(new[:10 * BLOCK]).max() < 1.5 * usual  # no burst
+    assert splash(np.concatenate([old[-BLOCK:], new[:10 * BLOCK]])) < 3 * max(splash(old), splash(settled))
+    assert new[:480].std() > 0.3 * old.std()             # and no hole
+
+
+def test_a_tone_in_both_filters_runs_on_through_the_change():
+    iq = tone(5000, blocks=200, noise=1e-3)
+    outs = []
+    for change in (False, True):
+        rx = Receiver(RATE)
+        rx.set(**USB)
+        a = run(rx, iq[:150 * BLOCK])
+        if change:
+            rx.set(bw=2100.0)
+        outs.append(np.concatenate([a, run(rx, iq[150 * BLOCK:])])[149 * BLOCK:152 * BLOCK].astype(float))
+    same, changed = outs
+    assert np.corrcoef(same, changed)[0, 1] > 0.99       # same phase, so nothing cancels
+    assert 0.7 < changed.std() / same.std() < 1.4
+
+
+def test_quick_changes_before_the_next_block():
+    iq = band_noise()
+    rx = Receiver(RATE)
+    rx.set(**CW)
+    old = run(rx, iq[:150 * BLOCK])[-75 * BLOCK:]
+    for bw in (250.0, 1000.0, 300.0):
+        rx.set(bw=bw)
+    rx.set(offset=5100.0)
+    new = run(rx, iq[150 * BLOCK:])
+    assert np.abs(new).max() < 1.5 * np.abs(old).max()
+    assert rx.demod.bw == 300.0 and rx.demod.offset == 5100.0
+
+
+def test_blocks_that_come_during_the_warm_up_are_not_lost():
+    iq = tone(5008, blocks=200, noise=1e-3)  # 3 lost blocks turn 1008 Hz by half a period
+    blocks = [iq[k:k + BLOCK] for k in range(0, len(iq), BLOCK)]
+    outs = []
+    for change in (False, True):
+        rx = Receiver(RATE)
+        rx.set(**USB)
+        out = [rx.process(b) for b in blocks[:150]]
+        rest = blocks[150:]
+        if change:
+            latest = rx.ring.latest
+
+            def busy(n):  # the sound thread goes on while set() works
+                got = latest(n)
+                rx.ring.latest = latest
+                out.extend(rx.process(rest.pop(0)) for _ in range(3))
+                return got
+
+            rx.ring.latest = busy
+            rx.set(bw=2100.0)
+        out += [rx.process(b) for b in rest]
+        outs.append(np.concatenate(out)[152 * BLOCK:155 * BLOCK].astype(float))
+    assert len(rest) == 47
+    assert np.corrcoef(*outs)[0, 1] > 0.99
+    assert splash(outs[1]) < 3 * splash(outs[0])
