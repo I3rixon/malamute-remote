@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
@@ -64,14 +65,11 @@ private class History {
 
 private class Picture(val image: Bitmap, val spectrum: IntArray, val base: Int)
 
-/** Black, blue, cyan, yellow, white. */
-private val PALETTE = IntArray(256) { v ->
-    val stops = arrayOf(intArrayOf(4, 8, 20), intArrayOf(16, 52, 130), intArrayOf(30, 160, 190), intArrayOf(250, 215, 80), intArrayOf(255, 255, 255))
-    val p = v / 255f * (stops.size - 1)
-    val i = p.toInt().coerceAtMost(stops.size - 2)
-    val c = IntArray(3) { (stops[i][it] + (stops[i + 1][it] - stops[i][it]) * (p - i)).toInt() }
-    (0xFF shl 24) or (c[0] shl 16) or (c[1] shl 8) or c[2]
-}
+private val PALETTE = IntArray(256) { colour(it) }
+
+/** The spectrum is filled by height: blue noise at the bottom, red tips of strong signals. */
+private val FILL = arrayOf(0f to 43, 0.12f to 85, 0.25f to 128, 0.37f to 170, 0.55f to 213, 0.72f to 255)
+    .map { (level, v) -> level to Color(colour(v)) }.toTypedArray()
 
 private fun passband(mode: String, bw: Int): IntRange = when (mode) {
     "USB" -> 300..300 + bw
@@ -137,13 +135,13 @@ fun Panorama(radio: RadioState?, brightness: Float, modifier: Modifier, onTap: (
         val w = this.size.width
         val split = this.size.height * SPECTRUM_PART
         val scale = 18.sp.toPx()
-        drawRect(Color(0xFF040814))
+        drawRect(Color.Black)
 
         if (radio != null) {  // passband and listening point
             val band = passband(radio.mode, radio.bw)
             val a = hzToX(radio.offset + band.first, w, span)
             val b = hzToX(radio.offset + band.last, w, span)
-            drawRect(Color(0x33FFD54F), Offset(a, 0f), Size((b - a).coerceAtLeast(2f), split))
+            drawRect(Color(0x33FFFFFF), Offset(a, 0f), Size((b - a).coerceAtLeast(2f), split))
         }
 
         picture?.let { pic ->
@@ -155,7 +153,14 @@ fun Panorama(radio: RadioState?, brightness: Float, modifier: Modifier, onTap: (
                     val y = split - 2 - level * (split - 4)
                     if (x == 0) path.moveTo(0f, y) else path.lineTo(x * w / (n - 1), y)
                 }
-                drawPath(path, Color(0xFF80DEEA), style = Stroke(1.5f * density))
+                val area = Path().apply {
+                    addPath(path)
+                    lineTo(w, split)
+                    lineTo(0f, split)
+                    close()
+                }
+                drawPath(area, Brush.verticalGradient(*FILL, startY = split, endY = 0f))
+                drawPath(path, Color(0x80FFFFFF), style = Stroke(0.5f * density))
             }
             drawImage(
                 pic.image.asImageBitmap(),
@@ -180,7 +185,7 @@ fun Panorama(radio: RadioState?, brightness: Float, modifier: Modifier, onTap: (
 
         if (radio != null) {
             val x = hzToX(radio.offset, w, span)
-            drawLine(Color(0xFFFFD54F), Offset(x, 0f), Offset(x, this.size.height), 1.2f * density)
+            drawLine(Color.White, Offset(x, 0f), Offset(x, this.size.height), 1.2f * density)
         }
     }
 }

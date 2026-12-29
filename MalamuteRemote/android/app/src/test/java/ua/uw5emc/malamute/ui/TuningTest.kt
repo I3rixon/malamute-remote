@@ -117,6 +117,15 @@ class TuningTest {
         assertEquals(0, shade(0, 80f, 1f))
     }
 
+    /** Which of red, green and blue are lit. */
+    private fun lit(c: Int) = listOf("r" to 16, "g" to 8, "b" to 0).filter { (c shr it.second and 0xFF) > 120 }.joinToString("") { it.first }
+
+    @Test fun coloursRunLikeOnTheMalamute() {
+        assertEquals(0xFF000000.toInt(), colour(0))
+        val seen = (0..255).map { lit(colour(it)) }.fold(listOf<String>()) { all, c -> if (all.lastOrNull() == c) all else all + c }
+        assertEquals(listOf("", "b", "gb", "g", "rg", "r"), seen)  // black, blue, cyan, green, yellow, red
+    }
+
     @Test fun noiseFloorIsTheMedian() {
         assertEquals(80, median(ByteArray(101) { if (it % 10 == 0) 200.toByte() else 80 }))
     }

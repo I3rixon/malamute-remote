@@ -163,6 +163,23 @@ class ScreenTest {
         assertEquals(1f, Prefs(ApplicationProvider.getApplicationContext()).brightness, 0.01f)
     }
 
+    @Test fun spectrumIsFilledWithColoursOfTheMalamute() {
+        repeat(20) {
+            val row = ByteArray(1024) { 74 }
+            for (x in 700..720) row[x] = 150.toByte()  // 38 dB above the noise
+            RxState.spectrum.tryEmit(PanoramaRow(14025000, Msg.Spectrum(-24000, 24000, row)))
+            rule.waitForIdle()
+        }
+        Thread.sleep(300)
+        rule.waitForIdle()
+        val b = rule.onNodeWithTag("panorama").captureToImage().asAndroidBitmap()
+        fun at(level: Float): String {  // in the middle of the signal, height as a part of the spectrum
+            val c = b.getPixel(b.width * 710 / 1024, (b.height * 0.3f * (1 - level)).toInt())
+            return listOf("r" to 16, "g" to 8, "b" to 0).filter { (c shr it.second and 0xFF) > 120 }.joinToString("") { it.first }
+        }
+        assertEquals(listOf("b", "g", "r", ""), listOf(0.05f, 0.37f, 0.71f, 0.9f).map { at(it) })
+    }
+
     @Test fun troubleIsShown() {
         RxState.ui.value = UiState(LinkStatus.CONNECTED, "x", radio.copy(cat = "busy", center = null, offset = -1500, tx = true))
         rule.waitForIdle()

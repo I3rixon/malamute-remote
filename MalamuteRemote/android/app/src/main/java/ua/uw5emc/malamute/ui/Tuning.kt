@@ -123,6 +123,20 @@ fun shade(v: Int, floor: Float, brightness: Float): Int {
     return ((v - floor + range / 10) * 255 / range).toInt().coerceIn(0, 255)
 }
 
+/** As on the Malamute display: black, dark blue, blue, cyan, green, yellow, red. */
+private val STOPS = intArrayOf(0x000000, 0x0000AA, 0x005AFF, 0x00DCDC, 0x00D200, 0xFFF000, 0xFF0000)
+
+/** Colour (ARGB) for strength 0..255. */
+fun colour(v: Int): Int {
+    val p = v / 255f * (STOPS.size - 1)
+    val i = p.toInt().coerceAtMost(STOPS.size - 2)
+    return listOf(16, 8, 0).fold(0xFF) { all, shift ->
+        val a = STOPS[i] shr shift and 0xFF
+        val b = STOPS[i + 1] shr shift and 0xFF
+        (all shl 8) or (a + (b - a) * (p - i)).roundToInt()
+    }
+}
+
 fun median(row: ByteArray): Int {
     val seen = IntArray(256)
     for (b in row) seen[b.toInt() and 0xFF]++
