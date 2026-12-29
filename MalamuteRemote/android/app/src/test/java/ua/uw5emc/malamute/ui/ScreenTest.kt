@@ -67,7 +67,7 @@ class ScreenTest {
     @Test fun mainScreen() {
         rows(120)
         shot("main")
-        for (t in listOf("14 025.00", "S8", "−", "+", "10 Гц", "1 кГц", "Отключить", "160", "10", "LSB", "USB", "500 Гц ▾", "■ Стоп"))
+        for (t in listOf("14 025.00", "S8", "−", "+", "10 Гц", "1 кГц", "Відключити", "160", "10", "LSB", "USB", "500 Гц ▾", "■ Стоп"))
             rule.onNodeWithText(t).assertIsDisplayed()
         rule.onAllNodesWithText("CW").assertCountEquals(2)  // the readout and the button
     }
@@ -105,13 +105,13 @@ class ScreenTest {
     }
 
     @Test fun disconnectAndConnect() {
-        rule.onNodeWithText("Отключить").performClick()
+        rule.onNodeWithText("Відключити").performClick()
         assertEquals("service disconnect", sent.last())
         RxState.ui.value = UiState(LinkStatus.OFF)
         rule.waitForIdle()
         shot("off")
-        rule.onNodeWithText("Отключено от сервера").assertIsDisplayed()
-        rule.onNodeWithText("Подключить").performClick()
+        rule.onNodeWithText("Відключено від сервера").assertIsDisplayed()
+        rule.onNodeWithText("Підключити").performClick()
         assertEquals("service reconnect", sent.last())
     }
 
@@ -167,7 +167,7 @@ class ScreenTest {
         RxState.ui.value = UiState(LinkStatus.CONNECTED, "x", radio.copy(cat = "busy", center = null, offset = -1500, tx = true))
         rule.waitForIdle()
         shot("busy")
-        rule.onNodeWithText("Управление недоступно: COM-порт занят другой программой").assertIsDisplayed()
+        rule.onNodeWithText("Керування недоступне: COM-порт зайнятий іншою програмою").assertIsDisplayed()
         rule.onNodeWithText("-1500 Гц").assertIsDisplayed()
         rule.onNodeWithText("20").assertIsNotEnabled()
     }

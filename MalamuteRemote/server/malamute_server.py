@@ -24,7 +24,7 @@ TCP_PORT, UDP_PORT = 8073, 8074
 TICK_S = 0.1            # spectrum rows and state
 MAX_BACKLOG_S = 1.0     # sound waiting for a slow link; older sound is dropped
 DEFAULT_BW = {"CW": 500, "LSB": 2700, "USB": 2700}
-NO_CONTROL = "Управление недоступно: нет связи с трансивером по CAT"
+NO_CONTROL = "Керування недоступне: немає зв'язку з трансивером по CAT"
 
 log = logging.getLogger("server")
 
@@ -228,7 +228,7 @@ class RadioServer:
                             raise ValueError("hello first")
                         if c["v"] != protocol.VERSION:
                             await ws.send(json.dumps({"t": "error", "text":
-                                "Разные версии приложения и сервера, обновите приложение"}))
+                                "Різні версії застосунку й сервера, оновіть застосунок"}))
                             await ws.close(4002, "version")
                             return
                         greeted = True
@@ -244,7 +244,7 @@ class RadioServer:
                     problem = self._command(phone, c)
                 except (ValueError, RuntimeError) as e:
                     log.warning("command refused: %s", e)
-                    problem = f"Команда не принята: {e}"
+                    problem = f"Команду не прийнято: {e}"
                 if problem:
                     phone.texts.append(json.dumps({"t": "error", "text": problem}))
                     phone.wake.set()

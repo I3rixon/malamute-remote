@@ -44,12 +44,12 @@ class RxStateTest {
     @Test fun problemsAreExplained() {
         assertNull(problem(good))
         fun p(r: RadioState) = problem(good.copy(radio = r))!!
-        assertEquals("Нет трансивера", p(radio.copy(radio = "none", cat = "none")))
+        assertEquals("Немає трансивера", p(radio.copy(radio = "none", cat = "none")))
         assert("Usb Mode" in p(radio.copy(radio = "mono")))
-        assert("COM-порт занят" in p(radio.copy(cat = "busy")))
-        assert("Нет связи" in problem(UiState())!!)
-        assertEquals("Отключено от сервера", problem(UiState(LinkStatus.OFF)))
-        assert("другой телефон" in problem(UiState(LinkStatus.REPLACED))!!)
-        assertEquals("ошибка", problem(good.copy(error = "ошибка")))
+        assert("COM-порт зайнятий" in p(radio.copy(cat = "busy")))
+        assert("Немає зв'язку" in problem(UiState())!!)
+        assertEquals("Відключено від сервера", problem(UiState(LinkStatus.OFF)))
+        assert("інший телефон" in problem(UiState(LinkStatus.REPLACED))!!)
+        assertEquals("помилка", problem(good.copy(error = "помилка")))
     }
 }

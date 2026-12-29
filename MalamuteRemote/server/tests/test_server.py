@@ -95,7 +95,7 @@ def test_other_version_is_refused():
     async def go():
         async with running() as (_, rig, url), connect(url) as ws:
             await say(ws, t="hello", v=2)
-            assert "верси" in await error(ws)
+            assert "версії" in await error(ws)
             with pytest.raises(ConnectionClosed):
                 await asyncio.wait_for(ws.recv(), 3)
             assert rig.opened == 0
@@ -151,7 +151,7 @@ def test_without_cat_only_the_listening_point_moves():
             s = await state(ws, lambda s: s["radio"] == "ok")
             assert s["cat"] == "busy" and s["center"] is None
             await say(ws, t="tune", hz=7000000)
-            assert "недоступно" in await error(ws)
+            assert "недоступне" in await error(ws)
             await say(ws, t="mode", mode="LSB")
             await say(ws, t="offset", hz=-8000, snap=60)
             await state(ws, lambda s: s["offset"] == -8000 and s["mode"] == "LSB")

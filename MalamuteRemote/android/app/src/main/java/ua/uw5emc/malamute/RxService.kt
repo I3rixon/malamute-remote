@@ -74,7 +74,7 @@ class RxService : Service() {
         wifi = applicationContext.getSystemService(WifiManager::class.java)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "malamute:rx")
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Приём", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, "Приймання", NotificationManager.IMPORTANCE_LOW)
         )
         connect()
     }
@@ -226,8 +226,8 @@ class RxService : Service() {
         val u = RxState.ui.value
         val r = u.radio
         return when {
-            u.link != LinkStatus.CONNECTED -> "Нет связи"
-            r == null || r.radio == "none" -> "Нет трансивера"
+            u.link != LinkStatus.CONNECTED -> "Немає зв'язку"
+            r == null || r.radio == "none" -> "Немає трансивера"
             r.hz != null -> "${formatKHz(r.hz!!)} ${r.mode}"
             else -> r.mode
         }

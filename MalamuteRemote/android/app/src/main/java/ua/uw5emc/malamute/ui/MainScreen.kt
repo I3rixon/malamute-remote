@@ -30,15 +30,15 @@ private val Bad = Color(0xFFEF5350)
 fun problem(ui: UiState): String? {
     val r = ui.radio
     return when {
-        ui.link == LinkStatus.OFF -> "Отключено от сервера"
-        ui.link == LinkStatus.REPLACED -> "Подключился другой телефон. Чтобы вернуть связь, нажмите «Подключить»"
-        ui.link == LinkStatus.WRONG_VERSION -> "Разные версии приложения и сервера, обновите приложение"
-        ui.link != LinkStatus.CONNECTED -> "Нет связи, ищу сервер…"
+        ui.link == LinkStatus.OFF -> "Відключено від сервера"
+        ui.link == LinkStatus.REPLACED -> "Підключився інший телефон. Щоб відновити зв'язок, натисніть «Підключити»"
+        ui.link == LinkStatus.WRONG_VERSION -> "Різні версії застосунку й сервера, оновіть застосунок"
+        ui.link != LinkStatus.CONNECTED -> "Немає зв'язку, шукаю сервер…"
         r == null -> null
-        r.radio == "none" -> "Нет трансивера"
-        r.radio == "mono" -> "Включите IQ48/24 в меню 22. SDR → Usb Mode"
-        r.cat == "busy" -> "Управление недоступно: COM-порт занят другой программой"
-        r.cat != "ok" -> "Управление недоступно: трансивер не отвечает по CAT"
+        r.radio == "none" -> "Немає трансивера"
+        r.radio == "mono" -> "Увімкніть IQ48/24 у меню 22. SDR → Usb Mode"
+        r.cat == "busy" -> "Керування недоступне: COM-порт зайнятий іншою програмою"
+        r.cat != "ok" -> "Керування недоступне: трансивер не відповідає по CAT"
         else -> ui.error
     }
 }
@@ -93,13 +93,13 @@ fun MainScreen(prefs: Prefs, service: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp), Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Lamp("связь", ui.link == LinkStatus.CONNECTED)
+            Lamp("зв'язок", ui.link == LinkStatus.CONNECTED)
             Spacer(Modifier.width(14.dp))
             Lamp("CAT", control)
             Spacer(Modifier.weight(1f))
             val on = ui.link == LinkStatus.CONNECTED || ui.link == LinkStatus.SEARCHING
             TextButton({ service(if (on) RxService.ACTION_DISCONNECT else RxService.ACTION_RECONNECT) }) {
-                Text(if (on) "Отключить" else "Подключить")
+                Text(if (on) "Відключити" else "Підключити")
             }
             if (r?.tx == true) Text("TX", Modifier.background(Bad).padding(horizontal = 10.dp, vertical = 2.dp), fontWeight = FontWeight.Bold)
             TextButton({ settings = true }) { Text("⚙", fontSize = 22.sp) }
@@ -131,7 +131,7 @@ fun MainScreen(prefs: Prefs, service: (String) -> Unit) {
             }
         }
         Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Яркость", fontSize = 13.sp, color = Color.Gray)
+            Text("Яскравість", fontSize = 13.sp, color = Color.Gray)
             Slider(brightness, { brightness = it }, Modifier.weight(1f).padding(start = 10.dp).testTag("brightness"),
                 onValueChangeFinished = { prefs.brightness = brightness })
         }
@@ -161,7 +161,7 @@ fun MainScreen(prefs: Prefs, service: (String) -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button({ service(if (ui.listening) RxService.ACTION_STOP else RxService.ACTION_LISTEN) }, Modifier.width(150.dp)) {
-                Text(if (ui.listening) "■ Стоп" else "▶ Слушать", fontSize = 17.sp, maxLines = 1)
+                Text(if (ui.listening) "■ Стоп" else "▶ Слухати", fontSize = 17.sp, maxLines = 1)
             }
             var volume by remember { mutableFloatStateOf(prefs.volume) }
             Slider(volume, { volume = it; RxState.volume = it }, Modifier.weight(1f).padding(start = 14.dp),
@@ -200,7 +200,7 @@ private fun Bandwidth(r: RadioState?, prefs: Prefs, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton({ open = true }, Modifier.fillMaxWidth().height(40.dp), r != null, contentPadding = PaddingValues(0.dp), shape = MaterialTheme.shapes.small) {
-            Text(if (r == null) "полоса" else "${r.bw} Гц ▾", maxLines = 1)
+            Text(if (r == null) "смуга" else "${r.bw} Гц ▾", maxLines = 1)
         }
         DropdownMenu(open, { open = false }) {
             val list = if (r?.mode == "CW") listOf(100, 250, 500, 1000) else listOf(1800, 2100, 2400, 2700, 3000)
@@ -221,7 +221,7 @@ private fun Counters(ui: UiState) {
     LaunchedEffect(Unit) { while (true) { now = SystemClock.elapsedRealtime(); delay(1000) } }
     val s = (now - ui.startedAt).coerceAtLeast(0) / 1000
     Text(
-        "%d:%02d   провалы: %d   обрывы: %d   запас: %d мс".format(s / 60, s % 60, ui.drops, ui.linkLosses, ui.delayMs),
+        "%d:%02d   провали: %d   обриви: %d   запас: %d мс".format(s / 60, s % 60, ui.drops, ui.linkLosses, ui.delayMs),
         Modifier.fillMaxWidth(), fontSize = 12.sp, color = Color.Gray, textAlign = TextAlign.Center,
     )
 }
@@ -240,8 +240,8 @@ private fun FrequencyDialog(onClose: () -> Unit, onSet: (Int) -> Unit) {
                 Text(hz?.let { "${formatKHz(it)} кГц" } ?: "14.025 = МГц, 14025.5 = кГц", Modifier.padding(top = 8.dp))
             }
         },
-        confirmButton = { TextButton({ hz?.let(onSet) }, enabled = hz != null) { Text("Настроить") } },
-        dismissButton = { TextButton(onClose) { Text("Отмена") } },
+        confirmButton = { TextButton({ hz?.let(onSet) }, enabled = hz != null) { Text("Налаштувати") } },
+        dismissButton = { TextButton(onClose) { Text("Скасувати") } },
     )
 }
 
@@ -255,12 +255,12 @@ private fun SettingsDialog(prefs: Prefs, ui: UiState, onClose: () -> Unit, onCon
         title = { Text("Сервер") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (ui.link == LinkStatus.CONNECTED) "Подключено: ${ui.address}" else "Нет связи")
+                Text(if (ui.link == LinkStatus.CONNECTED) "Підключено: ${ui.address}" else "Немає зв'язку")
                 OutlinedTextField(text, { text = it }, singleLine = true, isError = !ok,
-                    label = { Text("Адрес (пусто = найти)") })
+                    label = { Text("Адреса (порожньо = знайти)") })
             }
         },
-        confirmButton = { TextButton({ onConnect(address) }, enabled = ok) { Text("Подключиться") } },
-        dismissButton = { TextButton(onClose) { Text("Закрыть") } },
+        confirmButton = { TextButton({ onConnect(address) }, enabled = ok) { Text("Підключитися") } },
+        dismissButton = { TextButton(onClose) { Text("Закрити") } },
     )
 }

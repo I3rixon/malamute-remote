@@ -23,7 +23,7 @@ class ProtocolTest {
         assertNull(s.state.hz)
     }
 
-    @Test fun error() = assertEquals(Msg.Error("нет"), Protocol.parse("""{"t":"error","text":"нет"}"""))
+    @Test fun error() = assertEquals(Msg.Error("ні"), Protocol.parse("""{"t":"error","text":"ні"}"""))
 
     @Test fun audio() {
         val b = le(9).put(1).putInt(7).putShort(100).putShort(-200).array()
